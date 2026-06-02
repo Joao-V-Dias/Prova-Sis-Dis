@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciamento de Vacinas</title>
+    <!-- Bootstrap 5 CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4 shadow-sm">
+        <div class="container">
+            <a class="navbar-brand" href="index.html"><i class="fa-solid fa-syringe me-2"></i>Gestão de Imunizantes</a>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link active" href="vacinas.html">Vacinas</a></li>
+                    <li class="nav-item"><a class="nav-link" href="fornecedores.html">Fornecedores</a></li>
+                    <li class="nav-item"><a class="nav-link" href="lotes.html">Lotes</a></li>
+                    <li class="nav-item"><a class="nav-link" href="relatorio_fornecedores.html">Relatório Fornecedores</a></li>
+                    <li class="nav-item"><a class="nav-link" href="relatorio_vacinas.html">Relatório Vacinas</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mb-5">
+        <div class="row mb-3">
+            <div class="col">
+                <h2><i class="fa-solid fa-virus text-primary me-2"></i>Controle de Vacinas</h2>
+                <p class="text-muted">Adicione, altere, delete e liste vacinas armazenadas no banco Postgres.</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- COLUNA ESQUERDA: FORMULÁRIO -->
+            <div class="col-md-4 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-primary text-white">
+                        <span id="formTitle" class="fw-bold">Nova Vacina</span>
+                    </div>
+                    <div class="card-body">
+                        <form id="vacinaForm" onsubmit="saveVacina(event)">
+                            <input type="hidden" id="vacinaId">
+                            
+                            <div class="mb-3">
+                                <label for="nome" class="form-label">Nome da Vacina</label>
+                                <input type="text" class="form-control" id="nome" required placeholder="Ex: Pfizer, Coronavac">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="fabricante" class="form-label">Fabricante</label>
+                                <input type="text" class="form-control" id="fabricante" required placeholder="Ex: BioNTech, Sinovac">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="tipo" class="form-label">Tipo / Tecnologia</label>
+                                <input type="text" class="form-control" id="tipo" required placeholder="Ex: RNAm, Vírus Inativado">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="dosesPorFrasco" class="form-label">Doses por Frasco</label>
+                                <input type="number" class="form-control" id="dosesPorFrasco" min="1" required placeholder="Ex: 5">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="descricao" class="form-label">Descrição</label>
+                                <textarea class="form-control" id="descricao" rows="3" placeholder="Detalhes opcionais..."></textarea>
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-success">Salvar</button>
+                                <button type="button" class="btn btn-secondary" onclick="resetForm()">Cancelar / Limpar</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUNA DIREITA: TABELA -->
+            <div class="col-md-8">
+                <div class="card shadow-sm p-3">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nome</th>
+                                    <th>Fabricante</th>
+                                    <th>Tipo</th>
+                                    <th>Doses/Frasco</th>
+                                    <th>Descrição</th>
+                                    <th class="text-end">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vacinasTableBody">
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-muted">Carregando vacinas...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Integração com API -->
+    <script>
+        const API = 'http://localhost:8080/api/sistemas/vacinas';
+        const $ = id => document.getElementById(id);
+        const call = async (url, m = 'GET', b = null) => {
+            const res = await fetch(url, { method: m, headers: b ? {'Content-Type': 'application/json'} : {}, body: b ? JSON.stringify(b) : null });
+            return res.ok ? (m === 'DELETE' ? true : res.json()) : null;
+        };
+
+        document.addEventListener('DOMContentLoaded', loadVacinas);
+
+        async function loadVacinas() {
+            const list = await call(API);
+            $('vacinasTableBody').innerHTML = list ? (list.length ? list.map(v => `
+                <tr>
+                    <td><strong>${v.id}</strong></td>
+                    <td>${v.nome}</td>
+                    <td>${v.fabricante}</td>
+                    <td><span class="badge bg-secondary">${v.tipo}</span></td>
+                    <td>${v.dosesPorFrasco}</td>
+                    <td><small class="text-muted">${v.descricao || '-'}</small></td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-warning text-white me-1" onclick="editVacina(${v.id})"><i class="fa-solid fa-pen"></i></button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteVacina(${v.id})"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('') : `<tr><td colspan="7" class="text-center py-4 text-muted">Nenhuma vacina cadastrada.</td></tr>`) : `<tr><td colspan="7" class="text-center py-4 text-danger">Erro ao se conectar.</td></tr>`;
+        }
+
+        async function saveVacina(e) {
+            e.preventDefault();
+            const id = $('vacinaId').value;
+            const payload = { nome: $('nome').value, fabricante: $('fabricante').value, tipo: $('tipo').value, dosesPorFrasco: parseInt($('dosesPorFrasco').value), descricao: $('descricao').value };
+            if (await call(id ? `${API}/${id}` : API, id ? 'PUT' : 'POST', payload)) {
+                alert(id ? 'Vacina alterada com sucesso!' : 'Vacina cadastrada com sucesso!');
+                resetForm();
+                loadVacinas();
+            } else alert('Erro ao salvar vacina.');
+        }
+
+        async function editVacina(id) {
+            const v = await call(`${API}/${id}`);
+            if (v) {
+                $('vacinaId').value = v.id;
+                $('nome').value = v.nome;
+                $('fabricante').value = v.fabricante;
+                $('tipo').value = v.tipo;
+                $('dosesPorFrasco').value = v.dosesPorFrasco;
+                $('descricao').value = v.descricao || '';
+                $('formTitle').innerText = 'Alterar Vacina #' + v.id;
+            }
+        }
+
+        async function deleteVacina(id) {
+            if (confirm('Excluir vacina?') && await call(`${API}/${id}`, 'DELETE')) {
+                alert('Vacina excluída!');
+                loadVacinas();
+                if ($('vacinaId').value == id) resetForm();
+            }
+        }
+
+        function resetForm() {
+            $('vacinaForm').reset();
+            $('vacinaId').value = '';
+            $('formTitle').innerText = 'Nova Vacina';
+        }
+    </script>
+</body>
+</html>
